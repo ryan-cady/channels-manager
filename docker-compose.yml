@@ -1,0 +1,15 @@
+# ── Standalone: run with `docker compose up -d --build` in this folder ───────
+#
+# Or add the `channels-manager` service block into your existing docker-compose.yml.
+
+services:
+  channels-manager:
+    build: .
+    container_name: channels-manager
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    environment:
+      # Point this at wherever Channels DVR is actually running.
+      # Can be your Mac Mini, NAS, or any machine on the network.
+      - CHANNELS_DVR_HOST=192.168.4.70:8089

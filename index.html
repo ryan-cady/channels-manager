@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Channels DVR · Channel Manager</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.3/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #080c10; --bg2: #0e141c; --bg3: #151d28; --bg4: #1c2535;
+      --border: #1e2e42; --accent: #e8621a; --accent2: #f0a030;
+      --text: #c8d8e8; --text2: #6888a8; --text3: #38587a;
+      --hide: #3a7abb; --green: #2db87a; --red: #c83a3a;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; line-height: 1.4; }
+    #root { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+    .mono { font-family: 'Space Mono', monospace; }
+    .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    /* Header */
+    .header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+    .logo { font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .15em; color: var(--accent); text-transform: uppercase; line-height: 1.1; border-left: 3px solid var(--accent); padding-left: 10px; white-space: nowrap; }
+    .logo span { color: var(--text2); font-weight: 400; }
+    .server-row { display: flex; align-items: center; gap: 8px; flex: 1; }
+    .server-input { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-family: 'Space Mono', monospace; font-size: 11px; padding: 6px 10px; width: 260px; outline: none; transition: border-color .2s; }
+    .server-input:focus { border-color: var(--accent); }
+    .btn { border: 1px solid var(--accent); background: transparent; color: var(--accent); font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 6px 14px; border-radius: 3px; cursor: pointer; transition: all .15s; white-space: nowrap; }
+    .btn:hover { background: var(--accent); color: #fff; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-blue { border-color: var(--hide); color: var(--hide); }
+    .btn-blue:hover { background: var(--hide); color: #fff; }
+    .btn-ghost { border-color: var(--border); color: var(--text2); }
+    .btn-ghost:hover { border-color: var(--text2); color: var(--text); background: transparent; }
+    .btn-sm { padding: 4px 10px; font-size: 9px; }
+    .stats { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text2); white-space: nowrap; }
+    .stats b { color: var(--accent2); }
+
+    /* Layout */
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar { width: 230px; background: var(--bg2); border-right: 1px solid var(--border); overflow-y: auto; flex-shrink: 0; padding: 12px 0; display: flex; flex-direction: column; }
+    .sidebar-section { padding: 0 12px; margin-bottom: 14px; }
+    .sidebar-title { font-family: 'Space Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--text3); padding: 0 4px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
+    .sidebar-title-btn { font-size: 9px; color: var(--text3); cursor: pointer; padding: 1px 5px; border: 1px solid var(--border); border-radius: 2px; transition: all .1s; }
+    .sidebar-title-btn:hover { color: var(--accent2); border-color: var(--accent2); }
+    .search-input { background: var(--bg3); border: 1px solid var(--border); border-radius: 3px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 12px; padding: 6px 10px; width: 100%; outline: none; transition: border-color .2s; }
+    .search-input:focus { border-color: var(--accent); }
+
+    /* Tab switcher */
+    .tab-row { display: flex; background: var(--bg3); border-radius: 4px; padding: 2px; margin: 0 12px 12px; gap: 2px; }
+    .tab-btn { flex: 1; font-family: 'Space Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 5px 4px; border: none; background: transparent; color: var(--text3); cursor: pointer; border-radius: 3px; transition: all .15s; }
+    .tab-btn.active { background: var(--bg2); color: var(--accent); }
+    .tab-btn:hover:not(.active) { color: var(--text2); }
+
+    /* Group/Filter items */
+    .group-item { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px; border-radius: 3px; cursor: pointer; transition: all .1s; gap: 6px; }
+    .group-item:hover { background: var(--bg3); }
+    .group-item.active { background: rgba(232,98,26,.15); color: var(--accent); }
+    .group-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .group-count { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--text3); background: var(--bg4); padding: 1px 5px; border-radius: 2px; flex-shrink: 0; }
+    .group-item.active .group-count { background: rgba(232,98,26,.25); color: var(--accent2); }
+    .filter-icon { font-size: 11px; flex-shrink: 0; opacity: .6; }
+    .group-item.active .filter-icon { opacity: 1; }
+
+    /* Content */
+    .content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .toolbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 8px 16px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+    .toolbar-sep { width: 1px; height: 20px; background: var(--border); }
+    .select-all-btn { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--text2); cursor: pointer; padding: 4px 8px; border: 1px solid var(--border); border-radius: 3px; transition: all .1s; white-space: nowrap; }
+    .select-all-btn:hover { color: var(--text); border-color: var(--text2); }
+    .selected-count { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--accent2); }
+    .action-group { display: flex; gap: 6px; margin-left: auto; }
+    .active-filter-badge { background: rgba(232,98,26,.15); border: 1px solid rgba(232,98,26,.3); color: var(--accent2); font-family: 'Space Mono', monospace; font-size: 9px; padding: 3px 8px; border-radius: 3px; white-space: nowrap; }
+
+    /* Table */
+    .table-wrap { flex: 1; overflow-y: auto; }
+    .ch-table { width: 100%; border-collapse: collapse; }
+    .ch-table th { background: var(--bg3); border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: left; font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--text3); position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+    .ch-table th.check-col { width: 32px; }
+    .ch-table th.num-col { width: 60px; }
+    .ch-table th.logo-col { width: 36px; }
+    .ch-table th.status-col { width: 110px; text-align: center; }
+    .ch-table th.group-col { width: 160px; }
+    .ch-table th.source-col { width: 120px; }
+    .source-tag { display: inline-block; font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: .05em; padding: 2px 6px; border-radius: 2px; background: var(--bg4); color: var(--text3); border: 1px solid var(--border); white-space: nowrap; }
+    .ch-row { border-bottom: 1px solid rgba(30,46,66,.5); transition: background .08s; cursor: pointer; }
+    .ch-row:hover { background: rgba(14,20,28,.8); }
+    .ch-row.selected { background: rgba(232,98,26,.06); }
+    .ch-row.selected:hover { background: rgba(232,98,26,.1); }
+    .ch-row.is-hidden { opacity: .4; }
+    .ch-row.is-dupe { border-left: 2px solid rgba(200,58,58,.5); }
+    .ch-table td { padding: 7px 10px; vertical-align: middle; }
+    .ch-check { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+    .ch-num { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text3); white-space: nowrap; }
+    .ch-logo { width: 24px; height: 16px; object-fit: contain; filter: brightness(.85); vertical-align: middle; }
+    .ch-logo-ph { width: 24px; height: 16px; background: var(--bg4); border-radius: 2px; display: inline-block; }
+    .ch-name { font-size: 12px; font-weight: 500; color: var(--text); }
+    .group-tag { display: inline-block; background: var(--bg4); color: var(--text3); font-size: 10px; padding: 2px 7px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+    .smart-tags { display: flex; gap: 3px; flex-wrap: wrap; }
+    .smart-tag { font-size: 9px; padding: 1px 5px; border-radius: 2px; white-space: nowrap; font-family: 'Space Mono', monospace; }
+    .status-icons { display: flex; gap: 6px; justify-content: center; align-items: center; }
+    .status-icon { font-size: 14px; cursor: pointer; transition: transform .1s, opacity .1s; opacity: .2; user-select: none; line-height: 1; }
+    .status-icon.active { opacity: 1; }
+    .status-icon:hover { transform: scale(1.2); opacity: .7; }
+    .status-icon.active:hover { transform: scale(1.2); }
+    .fav-icon.active { color: var(--accent); }
+    .hide-icon.active { color: var(--hide); }
+
+    /* Log */
+    .log-panel { background: var(--bg2); border-top: 1px solid var(--border); height: 88px; overflow-y: auto; padding: 8px 16px; flex-shrink: 0; }
+    .log-line { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text2); padding: 1px 0; display: flex; gap: 10px; }
+    .log-time { color: var(--text3); flex-shrink: 0; }
+    .log-ok .log-msg { color: var(--green); }
+    .log-warn .log-msg { color: var(--accent2); }
+    .log-err .log-msg { color: var(--red); }
+
+    /* Connect screen */
+    .connect-screen { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 24px; padding: 40px; }
+    .connect-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 32px; max-width: 500px; width: 100%; }
+    .connect-title { font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; }
+    .connect-sub { color: var(--text2); font-size: 12px; line-height: 1.7; margin-bottom: 20px; }
+    .input-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    .connect-note { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 12px; font-size: 11px; color: var(--text2); line-height: 1.6; }
+    .connect-note b { color: var(--accent2); }
+    .error-msg { color: var(--red); font-family: 'Space Mono', monospace; font-size: 10px; margin-top: 8px; }
+
+    /* Modals */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+    .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; max-width: 700px; width: 100%; max-height: 85vh; display: flex; flex-direction: column; }
+    .modal-wide { max-width: 820px; }
+    .modal-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+    .modal-body { padding: 16px 20px; overflow-y: auto; flex: 1; }
+    .curl-pre { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 12px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text); line-height: 1.8; white-space: pre-wrap; word-break: break-all; overflow-y: auto; max-height: 320px; margin-bottom: 12px; }
+    .modal-note { font-size: 11px; color: var(--text2); line-height: 1.6; }
+    .modal-footer { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+
+    /* Rules editor */
+    .rules-table { width: 100%; border-collapse: collapse; }
+    .rules-table th { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--text3); padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .rules-table td { padding: 5px 6px; border-bottom: 1px solid rgba(30,46,66,.4); vertical-align: middle; }
+    .rule-name-input { background: var(--bg3); border: 1px solid var(--border); border-radius: 3px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 12px; padding: 4px 8px; width: 100%; outline: none; }
+    .rule-name-input:focus { border-color: var(--accent); }
+    .rule-keywords-input { background: var(--bg3); border: 1px solid var(--border); border-radius: 3px; color: var(--text); font-family: 'Space Mono', monospace; font-size: 10px; padding: 4px 8px; width: 100%; outline: none; }
+    .rule-keywords-input:focus { border-color: var(--accent); }
+    .color-swatch { width: 20px; height: 20px; border-radius: 3px; border: 1px solid rgba(255,255,255,.15); cursor: pointer; flex-shrink: 0; }
+    .color-opts { display: flex; gap: 4px; flex-wrap: wrap; }
+    .delete-btn { background: none; border: none; color: var(--text3); font-size: 14px; cursor: pointer; padding: 2px 6px; border-radius: 3px; transition: all .1s; line-height: 1; }
+    .delete-btn:hover { color: var(--red); background: rgba(200,58,58,.1); }
+    .add-rule-row { display: flex; justify-content: flex-end; margin-top: 10px; }
+    .rules-note { font-size: 11px; color: var(--text2); line-height: 1.6; margin-bottom: 14px; background: var(--bg3); padding: 10px 12px; border-radius: 4px; border: 1px solid var(--border); }
+    .rules-note code { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--accent2); }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg2); }
+    ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--border); }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useMemo, useCallback } = React;
+
+// ── Default smart filter rules ───────────────────────────────────────────────
+const DEFAULT_RULES = [
+  { id: 1, name: "Sports",   icon: "🏆", color: "#2a6db5", keywords: "sport,sports,espn,nfl,nba,mlb,nhl,soccer,football,baseball,basketball,hockey,golf,tennis,racing,nascar,fox sports,nbcsn,btn,big ten,pac-12,sec network,olympic,wrestling,boxing,mma,ufc" },
+  { id: 2, name: "News",     icon: "📰", color: "#5a7a3a", keywords: "news,cnn,msnbc,fox news,cnbc,abc news,cbs news,nbc news,bbc,pbs news,c-span,cspan,al jazeera,local news,weather,court tv,newsmax,oann,one america,headline" },
+  { id: 3, name: "Spanish",  icon: "🌎", color: "#8a4a8a", keywords: "spanish,español,espanol,univision,telemundo,unimas,tlnovelas,estrella,cine,azteca,hispanic,latina,latino,tv azteca,multimedios,canal,beisbol,futbol" },
+  { id: 4, name: "Kids",     icon: "🧸", color: "#c87a20", keywords: "kids,children,cartoon,nick,nickelodeon,disney,cartoon network,toon,boomerang,baby,junior,family jr,sprout,pbs kids,universal kids,baby tv,moonbug,cocomelon" },
+  { id: 5, name: "Comedy",   icon: "😂", color: "#3a8a6a", keywords: "comedy,comedies,funny,humor,laugh,comic,stand-up,standup,comedy central,amc comedy,adult swim,comdey" },
+  { id: 6, name: "Movies",   icon: "🎬", color: "#7a3a5a", keywords: "movies,movie,film,cinema,tcm,turner classic,syfy,sci-fi,horror,thriller,drama,lifetime,hallmark,up tv,amc,paramount,mgm,epix,shout,comet,action,western" },
+  { id: 7, name: "Reality",  icon: "📺", color: "#8a6a2a", keywords: "reality,bravo,tlc,hgtv,food network,cooking,travel,discovery,animal planet,nat geo,history,a&e,lifetime,vh1,mtv,e!,oxygen,investigation,true crime,id " },
+  { id: 8, name: "Music",    icon: "🎵", color: "#4a4a9a", keywords: "music,mtv,vh1,cmt,bet,gospel,jazz,country,hip hop,rock,classical,fuse,stingray,hits,radio,axs,vevo" },
+  { id: 9, name: "Shopping", icon: "🛍️", color: "#6a6a6a", keywords: "shopping,shop,qvc,hsn,shop lc,gem,jewelry,deals,store,buy,sale" },
+  { id: 10, name: "Religious", icon: "✝️", color: "#5a4a2a", keywords: "religious,religion,church,christian,catholic,gospel,faith,trinity,prayer,worship,god,jesus,tbn,ewtn,daystar,pbs faith,bvn" },
+  { id: 11, name: "Sitcoms",   icon: "📺", color: "#2a8a7a", keywords: "sitcom,sitcoms,nick at nite,tv land,antenna tv,laff,decades,cozi,me tv,metv,fetv,classic tv,classic sitcom" },
+  { id: 12, name: "Game Shows", icon: "🎰", color: "#b55a2a", keywords: "game show,game shows,gsn,buzzr,price is right,wheel of fortune,jeopardy,family feud,let's make a deal,deal or no deal" },
+];
+
+const PALETTE = ["#2a6db5","#5a7a3a","#8a4a8a","#c87a20","#3a8a6a","#7a3a5a","#8a6a2a","#4a4a9a","#6a6a6a","#5a4a2a","#c83a3a","#e8621a","#3a7abb","#2db87a","#38587a"];
+
+function parseM3U(text) {
+  const lines = text.split("\n");
+  const channels = [];
+  let current = null;
+  for (let line of lines) {
+    line = line.trim();
+    if (line.startsWith("#EXTINF:")) {
+      const attrs = {};
+      const re = /([\w-]+)="([^"]*)"/g;
+      let m;
+      while ((m = re.exec(line)) !== null) attrs[m[1]] = m[2];
+      const nameMatch = line.match(/,(.+)$/);
+      current = {
+        name: nameMatch ? nameMatch[1].trim() : (attrs["tvg-name"] || "Unknown"),
+        number: attrs["tvg-chno"] || "",
+        group: attrs["group-title"] || "Uncategorized",
+        logo: attrs["tvg-logo"] || "",
+        stationId: attrs["tvc-guide-stationid"] || attrs["tvg-id"] || "",
+        ...attrs,
+      };
+    } else if (line && !line.startsWith("#") && current) {
+      current.url = line;
+      // Extract deviceId and channelNumber from stream URL
+      // e.g. http://host:8089/devices/10A88FAB/channels/4.4
+      const devMatch = line.match(/\/devices\/([^/]+)\/channels\/([^/?]+)/);
+      current.deviceId = devMatch ? devMatch[1] : "";
+      current.channelNumber = devMatch ? decodeURIComponent(devMatch[2]) : (current.number || "");
+      current.id = current.stationId || current.channelNumber || current.name;
+      channels.push({ ...current, favorite: false, hidden: false });
+      current = null;
+    }
+  }
+  return channels;
+}
+
+function matchesRule(ch, rule) {
+  const haystack = (ch.name + " " + ch.group).toLowerCase();
+  return rule.keywords.split(",").map(k => k.trim()).filter(Boolean).some(kw => haystack.includes(kw.toLowerCase()));
+}
+
+function loadRules() {
+  try { const s = localStorage.getItem("cdvr_rules"); return s ? JSON.parse(s) : DEFAULT_RULES; } catch { return DEFAULT_RULES; }
+}
+function saveRules(rules) {
+  try { localStorage.setItem("cdvr_rules", JSON.stringify(rules)); } catch {}
+}
+
+// ── Rules Editor Modal ────────────────────────────────────────────────────────
+function RulesEditor({ rules, onSave, onClose }) {
+  const [local, setLocal] = useState(rules.map(r => ({ ...r })));
+  const [pickerIdx, setPickerIdx] = useState(null);
+
+  function update(idx, field, val) {
+    setLocal(prev => prev.map((r, i) => i === idx ? { ...r, [field]: val } : r));
+  }
+  function addRule() {
+    const id = Date.now();
+    setLocal(prev => [...prev, { id, name: "New Filter", icon: "📺", color: PALETTE[prev.length % PALETTE.length], keywords: "" }]);
+  }
+  function removeRule(idx) {
+    setLocal(prev => prev.filter((_, i) => i !== idx));
+  }
+  function reset() { setLocal(DEFAULT_RULES.map(r => ({ ...r }))); }
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal modal-wide" onClick={e => e.stopPropagation()}>
+        <div className="modal-header">
+          <div className="modal-title">Smart Filter Rules</div>
+          <button className="btn btn-sm btn-ghost" onClick={onClose}>Close</button>
+        </div>
+        <div className="modal-body">
+          <div className="rules-note">
+            Each rule auto-selects channels whose <b>name or group</b> contains any of the keywords (comma-separated, case-insensitive). For example: <code>espn,nfl,nba</code> would match any channel with those words.
+          </div>
+          <table className="rules-table">
+            <thead>
+              <tr>
+                <th style={{width:28}}>Icon</th>
+                <th style={{width:110}}>Name</th>
+                <th style={{width:24}}>Color</th>
+                <th>Keywords (comma-separated)</th>
+                <th style={{width:30}}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {local.map((rule, idx) => (
+                <tr key={rule.id}>
+                  <td>
+                    <input className="rule-name-input" style={{width:32,textAlign:"center",padding:"3px 4px",fontSize:14}} value={rule.icon}
+                      onChange={e => update(idx, "icon", e.target.value)} />
+                  </td>
+                  <td>
+                    <input className="rule-name-input" value={rule.name} onChange={e => update(idx, "name", e.target.value)} placeholder="Filter name" />
+                  </td>
+                  <td style={{position:"relative"}}>
+                    <div className="color-swatch" style={{background:rule.color}} onClick={() => setPickerIdx(pickerIdx === idx ? null : idx)} />
+                    {pickerIdx === idx && (
+                      <div style={{position:"absolute",top:28,left:0,zIndex:10,background:"var(--bg3)",border:"1px solid var(--border)",borderRadius:4,padding:6}}>
+                        <div className="color-opts">
+                          {PALETTE.map(c => (
+                            <div key={c} className="color-swatch" style={{background:c,outline:c===rule.color?"2px solid #fff":"none",outlineOffset:1}}
+                              onClick={() => { update(idx,"color",c); setPickerIdx(null); }} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <input className="rule-keywords-input" value={rule.keywords} onChange={e => update(idx, "keywords", e.target.value)} placeholder="keyword1, keyword2, ..." />
+                  </td>
+                  <td>
+                    <button className="delete-btn" onClick={() => removeRule(idx)}>×</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="add-rule-row">
+            <button className="btn btn-sm btn-ghost" onClick={addRule}>+ Add Rule</button>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-sm btn-ghost" style={{marginRight:"auto"}} onClick={reset}>Reset to Defaults</button>
+          <button className="btn btn-sm btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn btn-sm" onClick={() => { saveRules(local); onSave(local); onClose(); }}>Save Rules</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main App ──────────────────────────────────────────────────────────────────
+// Turn a raw deviceId into something readable
+// e.g. "10A88FAB" -> "OTA", "Pluto-TV" -> "Pluto TV", "FAST-Plex" -> "Plex"
+function formatSource(ch) {
+  // Prefer friendly name fetched from /devices
+  if (ch.sourceName) {
+    return ch.sourceName
+      .replace(/^FAST-/i, "")
+      .replace(/[-_]/g, " ")
+      .trim();
+  }
+  const deviceId = ch.deviceId || "";
+  if (!deviceId || deviceId === "ANY") return "Unknown";
+  // HDHomeRun device IDs are 8-char hex
+  if (/^[0-9A-F]{8}$/i.test(deviceId)) return "OTA";
+  return deviceId
+    .replace(/^FAST-/i, "")
+    .replace(/[-_]/g, " ")
+    .replace(/\b\w/g, c => c.toUpperCase())
+    .trim();
+}
+
+function ChannelsManager() {
+  const [serverUrl, setServerUrl] = useState(window.location.origin);
+  const [channels, setChannels] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [connected, setConnected] = useState(false);
+  const [selected, setSelected] = useState(new Set());
+  const [textFilter, setTextFilter] = useState("");
+  const [activeFilter, setActiveFilter] = useState({ type: "all", value: "All" });
+  const [sidebarTab, setSidebarTab] = useState("smart"); // "smart" | "groups"
+  const [rules, setRules] = useState(loadRules);
+  const [showRulesEditor, setShowRulesEditor] = useState(false);
+  const [log, setLog] = useState([]);
+  const [curlModal, setCurlModal] = useState(null);
+  const [updating, setUpdating] = useState(false);
+  const [hideHidden, setHideHidden] = useState(true);
+  const [sort, setSort] = useState({ field: "number", dir: 1 }); // field: number|name|group, dir: 1|-1
+
+  const addLog = useCallback((msg, type = "") => {
+    const time = new Date().toLocaleTimeString("en", { hour12: false });
+    setLog(prev => [{ msg, type, time }, ...prev.slice(0, 99)]);
+  }, []);
+
+  // Compute smart filter counts
+  const smartCounts = useMemo(() => {
+    const c = { All: channels.length };
+    rules.forEach(rule => { c[rule.id] = channels.filter(ch => matchesRule(ch, rule)).length; });
+    c["__unmatched__"] = channels.filter(ch => !rules.some(r => matchesRule(ch, r))).length;
+    return c;
+  }, [channels, rules]);
+
+  // Compute group counts — only non-hidden channels
+  const groupCounts = useMemo(() => {
+    const visible = channels.filter(ch => !ch.hidden);
+    const c = { All: visible.length };
+    visible.forEach(ch => { c[ch.group] = (c[ch.group] || 0) + 1; });
+    return c;
+  }, [channels]);
+  const groups = useMemo(() => {
+    const gs = [...new Set(channels.filter(ch => !ch.hidden).map(c => c.group))].sort();
+    return ["All", ...gs];
+  }, [channels]);
+
+  // Smart tags per channel (which rules match)
+  const channelTags = useMemo(() => {
+    const map = {};
+    channels.forEach(ch => {
+      map[ch.id] = rules.filter(r => matchesRule(ch, r));
+    });
+    return map;
+  }, [channels, rules]);
+
+  // Duplicate name detection — names that appear more than once among non-hidden channels
+  const duplicateNames = useMemo(() => {
+    const counts = {};
+    channels.filter(ch => !ch.hidden).forEach(ch => {
+      const key = ch.name.trim().toLowerCase();
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return new Set(Object.keys(counts).filter(k => counts[k] > 1));
+  }, [channels]);
+
+  // Filtered channel list
+  const filteredChannels = useMemo(() => {
+    const filtered = channels.filter(ch => {
+      if (hideHidden && ch.hidden && activeFilter.type !== "hidden") return false;
+      if (activeFilter.type === "all") { /* pass */ }
+      else if (activeFilter.type === "loved") {
+        if (!ch.favorite) return false;
+      }
+      else if (activeFilter.type === "hidden") {
+        if (!ch.hidden) return false;
+      }
+      else if (activeFilter.type === "dupes") {
+        if (ch.hidden) return false;
+        if (!duplicateNames.has(ch.name.trim().toLowerCase())) return false;
+      }
+      else if (activeFilter.type === "smart") {
+        if (activeFilter.value === "__unmatched__") {
+          if (rules.some(r => matchesRule(ch, r))) return false;
+        } else {
+          const rule = rules.find(r => r.id === activeFilter.value);
+          if (!rule || !matchesRule(ch, rule)) return false;
+        }
+      } else if (activeFilter.type === "group") {
+        if (activeFilter.value !== "All" && ch.group !== activeFilter.value) return false;
+      }
+      if (textFilter) {
+        const q = textFilter.toLowerCase();
+        return ch.name.toLowerCase().includes(q) || ch.group.toLowerCase().includes(q);
+      }
+      return true;
+    });
+    return filtered.sort((a, b) => {
+      let av, bv;
+      if (sort.field === "number") {
+        av = parseFloat(a.number) || 0; bv = parseFloat(b.number) || 0;
+      } else if (sort.field === "name") {
+        av = a.name.toLowerCase(); bv = b.name.toLowerCase();
+      } else if (sort.field === "source") {
+        av = formatSource(a).toLowerCase(); bv = formatSource(b).toLowerCase();
+      } else {
+        av = a.group.toLowerCase(); bv = b.group.toLowerCase();
+      }
+      if (av < bv) return -sort.dir;
+      if (av > bv) return sort.dir;
+      return 0;
+    });
+  }, [channels, activeFilter, textFilter, rules, hideHidden, sort]);
+
+  const allViewSelected = filteredChannels.length > 0 && filteredChannels.every(c => selected.has(c.id));
+  const selectedInView = filteredChannels.filter(c => selected.has(c.id));
+
+  // Active filter label for toolbar badge
+  const activeLabel = useMemo(() => {
+    if (activeFilter.type === "all") return null;
+    if (activeFilter.type === "smart") {
+      if (activeFilter.value === "__unmatched__") return "Unmatched";
+      const r = rules.find(r => r.id === activeFilter.value);
+      return r ? `${r.icon} ${r.name}` : null;
+    }
+    return activeFilter.value === "All" ? null : activeFilter.value;
+  }, [activeFilter, rules]);
+
+  // Special filter label overrides
+  const activeLabelFinal = activeFilter.type === "dupes" ? "⚠ Duplicates"
+    : activeFilter.type === "loved" ? "♥ Loved"
+    : activeFilter.type === "hidden" ? "⊘ Hidden"
+    : activeLabel;
+
+  async function connect() {
+    setLoading(true);
+    setError("");
+    try {
+      const base = serverUrl.replace(/\/$/, "");
+
+      // 1. Get device list from /dvr/lineups — returns {deviceId: lineupId, ...}
+      let deviceNameMap = {}; // deviceId -> friendly name
+      try {
+        const dvrResp = await fetch(`${base}/dvr/lineups`);
+        if (dvrResp.ok) {
+          const lineups = await dvrResp.json();
+          // Keys are device IDs, values are lineup strings like "XMLTV-PlutoTV"
+          Object.keys(lineups).forEach(devId => {
+            const lineup = lineups[devId] || "";
+            let name;
+            if (/^[0-9A-F]{8}$/i.test(devId)) {
+              name = "OTA";
+            } else if (devId === "VIRTUAL") {
+              name = "Virtual";
+            } else {
+              // e.g. "M3U-PlutoTV" -> "Pluto TV", "M3U-SamsungComedy" -> "Samsung Comedy"
+              name = devId
+                .replace(/^M3U-/i, "")
+                .replace(/^XMLTV-/i, "")
+                .replace(/([a-z])([A-Z])/g, "$1 $2")  // camelCase -> spaces
+                .replace(/[-_]/g, " ")
+                .trim();
+            }
+            deviceNameMap[devId] = name;
+          });
+        }
+      } catch (e) {
+        addLog(`/dvr/lineups skipped: ${e.message}`, "warn");
+      }
+      const devices = Object.keys(deviceNameMap);
+      addLog(`Sources: ${devices.map(id => `${id}→${deviceNameMap[id]}`).join(", ")}`, "");
+
+      // 2. Fetch each device's M3U individually for accurate source tagging
+      let allChannels = [];
+
+      if (devices.length > 0) {
+        const perDevice = await Promise.all(devices.map(async (devId) => {
+          const sourceName = deviceNameMap[devId];
+          try {
+            const r = await fetch(`${base}/devices/${devId}/channels.m3u`);
+            if (!r.ok) return [];
+            const text = await r.text();
+            const parsed = parseM3U(text);
+            return parsed.map(ch => ({ ...ch, deviceId: devId, sourceName }));
+          } catch { return []; }
+        }));
+        allChannels = perDevice.flat();
+      }
+
+      // Fallback to single M3U if per-device fetch failed
+      if (!allChannels.length) {
+        const r = await fetch(`${base}/devices/ANY/channels.m3u`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        allChannels = parseM3U(await r.text());
+      }
+
+      if (!allChannels.length) throw new Error("No channels found");
+
+      // 2. Fetch favorite/hidden state per device, and collect raw JSON for hidden supplement
+      const deviceIds = [...new Set(allChannels.map(ch => ch.deviceId).filter(d => d && d !== "ANY"))];
+      const stateMap = {};
+      const rawByDevice = {}; // devId -> raw JSON array
+
+      await Promise.all(deviceIds.map(async (devId) => {
+        try {
+          const r = await fetch(`${base}/devices/${devId}/channels`);
+          if (!r.ok) return;
+          const data = await r.json();
+          if (Array.isArray(data)) {
+            rawByDevice[devId] = data;
+            data.forEach(ch => {
+              const num = ch.GuideNumber || ch.number || "";
+              stateMap[`${devId}/${num}`] = {
+                favorite: !!ch.Favorite,
+                hidden: !!ch.Hidden,
+              };
+            });
+          }
+        } catch (e) { addLog(`State fetch error for ${devId}: ${e.message}`, "warn"); }
+      }));
+
+      // 3. Merge state into M3U channels
+      const m3uKeys = new Set(allChannels.map(ch => `${ch.deviceId}/${ch.channelNumber}`));
+      const merged = allChannels.map(ch => {
+        const key = `${ch.deviceId}/${ch.channelNumber}`;
+        const state = stateMap[key];
+        return state ? { ...ch, ...state } : ch;
+      });
+
+      // 4. Add hidden channels that weren't in the M3U
+      const extraHidden = [];
+      Object.entries(rawByDevice).forEach(([devId, data]) => {
+        data.forEach(ch => {
+          if (!ch.Hidden) return;
+          const num = ch.GuideNumber || ch.number || "";
+          if (m3uKeys.has(`${devId}/${num}`)) return; // already in M3U
+          extraHidden.push({
+            id: ch.Station || `${devId}/${num}`,
+            name: ch.GuideName || num,
+            number: num,
+            channelNumber: num,
+            deviceId: devId,
+            sourceName: deviceNameMap[devId] || devId,
+            logo: ch.Logo || "",
+            group: (ch.Categories || [])[0] || "Uncategorized",
+            stationId: ch.Station || "",
+            favorite: !!ch.Favorite,
+            hidden: true,
+          });
+        });
+      });
+
+      const withState = [...merged, ...extraHidden];
+
+      setChannels(withState);
+      setConnected(true);
+      const favCount = withState.filter(c => c.favorite).length;
+      const hidCount = withState.filter(c => c.hidden).length;
+      addLog(`Connected — ${withState.length} channels (${favCount} fav, ${hidCount} hidden)`, "ok");
+    } catch (e) {
+      setError(e.message);
+      addLog(`Connection failed: ${e.message}`, "err");
+    }
+    setLoading(false);
+  }
+
+  function toggleSelect(id) {
+    setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  }
+  function toggleAll() {
+    if (allViewSelected) {
+      setSelected(prev => { const n = new Set(prev); filteredChannels.forEach(c => n.delete(c.id)); return n; });
+    } else {
+      setSelected(prev => { const n = new Set(prev); filteredChannels.forEach(c => n.add(c.id)); return n; });
+    }
+  }
+  function updateChannelLocal(id, patch) {
+    setChannels(prev => prev.map(c => c.id === id ? { ...c, ...patch } : c));
+  }
+
+  function generateCurl(targetChannels, action) {
+    const base = serverUrl.replace(/\/$/, "");
+    // action: favorite/unfavorite -> toggle_favorite only if state needs to change
+    // action: hide/show -> toggle_hidden only if state needs to change
+    const needsToggle = (ch) => {
+      if (action === "favorite")   return !ch.favorite;
+      if (action === "unfavorite") return ch.favorite;
+      if (action === "hide")       return !ch.hidden;
+      if (action === "show")       return ch.hidden;
+      return true;
+    };
+    const endpoint = (action === "favorite" || action === "unfavorite") ? "toggle_favorite" : "toggle_hidden";
+    return targetChannels
+      .filter(needsToggle)
+      .map(ch => {
+        const devId = ch.deviceId || "ANY";
+        const chNum = ch.channelNumber || ch.number;
+        return `curl -X PUT '${base}/devices/${devId}/channels/${encodeURIComponent(chNum)}/${endpoint}'`;
+      }).join("\n");
+  }
+
+  async function singleToggle(ch, field) {
+    // field: "favorite" or "hidden"
+    const endpoint = field === "favorite" ? "toggle_favorite" : "toggle_hidden";
+    // Only call if it would actually change state
+    // (toggle flips, so call only when desired state differs from current)
+    const base = serverUrl.replace(/\/$/, "");
+    const devId = ch.deviceId || "ANY";
+    const chNum = ch.channelNumber || ch.number;
+    const url = `${base}/devices/${devId}/channels/${encodeURIComponent(chNum)}/${endpoint}`;
+    // Optimistically update local state
+    updateChannelLocal(ch.id, { [field]: !ch[field] });
+    try {
+      const r = await fetch(url, { method: "PUT" });
+      if (r.ok) { addLog(`Updated ${ch.name}`, "ok"); }
+      else { addLog(`${ch.name}: HTTP ${r.status}`, "err"); updateChannelLocal(ch.id, { [field]: ch[field] }); }
+    } catch (e) {
+      addLog(`${ch.name}: network error`, "err");
+      updateChannelLocal(ch.id, { [field]: ch[field] });
+    }
+  }
+
+  async function applyAction(action) {
+    const targets = channels.filter(c => selected.has(c.id));
+    if (!targets.length) { addLog("No channels selected", "warn"); return; }
+
+    // Only toggle channels where state actually needs to change
+    const needsChange = targets.filter(ch => {
+      if (action === "favorite")   return !ch.favorite;
+      if (action === "unfavorite") return ch.favorite;
+      if (action === "hide")       return !ch.hidden;
+      if (action === "show")       return ch.hidden;
+      return true;
+    });
+
+    if (!needsChange.length) {
+      addLog(`All selected channels already in that state`, "warn");
+      return;
+    }
+
+    const endpoint = (action === "favorite" || action === "unfavorite") ? "toggle_favorite" : "toggle_hidden";
+    const stateField = (action === "favorite" || action === "unfavorite") ? "favorite" : "hidden";
+    const desiredState = (action === "favorite" || action === "hide");
+
+    setUpdating(true);
+    addLog(`Applying "${action}" to ${needsChange.length} channels…`);
+
+    const base = serverUrl.replace(/\/$/, "");
+    let ok = 0, fail = 0;
+    const failedChannels = [];
+
+    for (const ch of needsChange) {
+      const devId = ch.deviceId || "ANY";
+      const chNum = ch.channelNumber || ch.number;
+      const url = `${base}/devices/${devId}/channels/${encodeURIComponent(chNum)}/${endpoint}`;
+      try {
+        const r = await fetch(url, { method: "PUT" });
+        if (r.ok) {
+          updateChannelLocal(ch.id, { [stateField]: desiredState });
+          ok++;
+        } else {
+          fail++;
+          failedChannels.push(ch);
+        }
+      } catch {
+        fail++;
+        failedChannels.push(ch);
+      }
+    }
+
+    if (fail > 0) {
+      addLog(`${ok} updated, ${fail} failed — showing curl fallback`, "warn");
+      setCurlModal({ commands: generateCurl(failedChannels, action), action, count: failedChannels.length });
+    } else {
+      addLog(`✓ ${ok} channels updated`, "ok");
+    }
+    setUpdating(false);
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  return (
+    <div className="app">
+      {/* Header */}
+      <header className="header">
+        <div className="logo mono">CDVR<br/><span>channel mgr</span></div>
+        <div className="server-row">
+          <input className="server-input mono" value={serverUrl} onChange={e => setServerUrl(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && connect()} placeholder="http://192.168.x.x:8089" />
+          <button className="btn" onClick={connect} disabled={loading || updating}>
+            {loading ? "Loading…" : connected ? "Reload" : "Connect"}
+          </button>
+          {connected && <div className="stats mono"><b>{channels.length}</b> ch · <b>{selected.size}</b> sel</div>}
+        </div>
+      </header>
+
+      {!connected ? (
+        <div className="connect-screen">
+          <div className="connect-card">
+            <div className="connect-title mono">Channels DVR · Bulk Manager</div>
+            <div className="connect-sub">
+              Connect to your Channels DVR server to bulk favorite, hide, or show channels — filtered by smart category rules or raw group tags.
+            </div>
+            <div className="input-row">
+              <input className="server-input mono" style={{flex:1,width:"auto"}} value={serverUrl}
+                onChange={e => setServerUrl(e.target.value)} onKeyDown={e => e.key === "Enter" && connect()} placeholder="http://192.168.x.x:8089" />
+              <button className="btn" onClick={connect} disabled={loading}>{loading ? "Connecting…" : "Connect"}</button>
+            </div>
+            {error && <div className="error-msg">{error}</div>}
+            <div className="connect-note">
+              <b>Tip:</b> When running via Docker on your NAS, the server URL defaults to the proxy address automatically — just hit Connect.
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="main">
+          {/* Sidebar */}
+          <aside className="sidebar">
+            <div className="sidebar-section">
+              <div className="sidebar-title">Search</div>
+              <input className="search-input" placeholder="Filter by name…" value={textFilter} onChange={e => setTextFilter(e.target.value)} />
+            </div>
+
+            {/* Tab switcher */}
+            <div className="tab-row">
+              <button className={`tab-btn${sidebarTab === "smart" ? " active" : ""}`} onClick={() => setSidebarTab("smart")}>Smart</button>
+              <button className={`tab-btn${sidebarTab === "groups" ? " active" : ""}`} onClick={() => setSidebarTab("groups")}>Groups</button>
+            </div>
+
+            {sidebarTab === "smart" && (
+              <div className="sidebar-section">
+                <div className="sidebar-title">
+                  <span>Smart Filters</span>
+                  <span className="sidebar-title-btn" onClick={() => setShowRulesEditor(true)}>Edit</span>
+                </div>
+                {/* All */}
+                <div className={`group-item${activeFilter.type === "all" ? " active" : ""}`}
+                  onClick={() => setActiveFilter({ type:"all", value:"All" })}>
+                  <span className="filter-icon">✦</span>
+                  <span className="group-name">All Channels</span>
+                  <span className="group-count">{channels.length}</span>
+                </div>
+                {/* Loved */}
+                <div className={`group-item${activeFilter.type === "loved" ? " active" : ""}`}
+                  onClick={() => setActiveFilter({ type:"loved", value:"loved" })}>
+                  <span className="filter-icon">♥</span>
+                  <span className="group-name">Loved</span>
+                  <span className="group-count" style={activeFilter.type==="loved" ? {background:"rgba(220,50,50,.25)",color:"#e05"} : {background:"rgba(220,50,50,.12)",color:"#e05"}}>
+                    {channels.filter(c => c.favorite).length}
+                  </span>
+                </div>
+                {/* Hidden */}
+                <div className={`group-item${activeFilter.type === "hidden" ? " active" : ""}`}
+                  onClick={() => setActiveFilter({ type:"hidden", value:"hidden" })}>
+                  <span className="filter-icon">⊘</span>
+                  <span className="group-name">Hidden</span>
+                  <span className="group-count" style={activeFilter.type==="hidden" ? {background:"rgba(120,120,120,.25)",color:"var(--hide)"} : {background:"rgba(120,120,120,.12)",color:"var(--hide)"}}>
+                    {channels.filter(c => c.hidden).length}
+                  </span>
+                </div>
+                {/* Duplicates */}
+                {duplicateNames.size > 0 && (
+                  <div className={`group-item${activeFilter.type === "dupes" ? " active" : ""}`}
+                    onClick={() => { setActiveFilter({ type:"dupes", value:"dupes" }); setSort(s => s.field === "name" ? s : { field:"name", dir:1 }); }}>
+                    <span className="filter-icon">⚠</span>
+                    <span className="group-name">Duplicates</span>
+                    <span className="group-count" style={activeFilter.type==="dupes" ? {background:"rgba(200,58,58,.25)",color:"var(--red)"} : {background:"rgba(200,58,58,.15)",color:"var(--red)"}}>
+                      {channels.filter(ch => duplicateNames.has(ch.name.trim().toLowerCase())).length}
+                    </span>
+                  </div>
+                )}
+                {/* Rules */}
+                {rules.map(rule => {
+                  const count = smartCounts[rule.id] || 0;
+                  const isActive = activeFilter.type === "smart" && activeFilter.value === rule.id;
+                  return (
+                    <div key={rule.id} className={`group-item${isActive ? " active" : ""}`}
+                      onClick={() => setActiveFilter({ type:"smart", value:rule.id })}>
+                      <span className="filter-icon">{rule.icon}</span>
+                      <span className="group-name">{rule.name}</span>
+                      <span className="group-count" style={isActive ? {background:`${rule.color}40`,color:rule.color} : {}}>{count}</span>
+                    </div>
+                  );
+                })}
+                {/* Unmatched */}
+                {smartCounts["__unmatched__"] > 0 && (
+                  <div className={`group-item${activeFilter.type === "smart" && activeFilter.value === "__unmatched__" ? " active" : ""}`}
+                    onClick={() => setActiveFilter({ type:"smart", value:"__unmatched__" })}>
+                    <span className="filter-icon">·</span>
+                    <span className="group-name" style={{color:"var(--text3)"}}>Unmatched</span>
+                    <span className="group-count">{smartCounts["__unmatched__"]}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {sidebarTab === "groups" && (
+              <div className="sidebar-section">
+                <div className="sidebar-title">M3U Groups</div>
+                {groups.map(g => (
+                  <div key={g} className={`group-item${activeFilter.type === "group" && activeFilter.value === g ? " active" : ""}`}
+                    onClick={() => setActiveFilter({ type:"group", value:g })}>
+                    <span className="group-name">{g}</span>
+                    <span className="group-count">{groupCounts[g] || 0}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </aside>
+
+          {/* Content */}
+          <div className="content">
+            <div className="toolbar">
+              <span className="select-all-btn" onClick={toggleAll}>
+                {allViewSelected ? "Deselect All" : "Select All"} ({filteredChannels.length})
+              </span>
+              <div className="toolbar-sep" />
+              <span
+                className="select-all-btn"
+                style={hideHidden ? {} : {borderColor:"var(--hide)",color:"var(--hide)"}}
+                onClick={() => setHideHidden(h => !h)}
+                title={hideHidden ? "Click to show hidden channels" : "Click to hide hidden channels"}
+              >
+                {hideHidden
+                  ? `⊘ ${channels.filter(c => c.hidden).length} hidden`
+                  : "⊘ showing hidden"}
+              </span>
+              <div className="toolbar-sep" />
+              {activeLabelFinal && <span className="active-filter-badge">{activeLabelFinal}</span>}
+              {selectedInView.length > 0 && (
+                <span className="selected-count mono">
+                  {selectedInView.length} sel{selected.size !== selectedInView.length && ` (${selected.size} total)`}
+                </span>
+              )}
+              <div className="action-group">
+                <button className="btn btn-sm" onClick={() => applyAction("favorite")} disabled={updating || !selected.size}>♥ Favorite</button>
+                <button className="btn btn-sm btn-ghost" onClick={() => applyAction("unfavorite")} disabled={updating || !selected.size}>♡ Unfav</button>
+                <div className="toolbar-sep" />
+                <button className="btn btn-sm btn-blue" onClick={() => applyAction("hide")} disabled={updating || !selected.size}>⊘ Hide</button>
+                <button className="btn btn-sm btn-ghost" onClick={() => applyAction("show")} disabled={updating || !selected.size}>◎ Show</button>
+                <div className="toolbar-sep" />
+                <button className="btn btn-sm btn-ghost" onClick={() => {
+                  if (!selected.size) return;
+                  setCurlModal({ showChoose: true, targets: channels.filter(c => selected.has(c.id)) });
+                }} disabled={!selected.size}>⬡ Curl</button>
+              </div>
+            </div>
+
+            <div className="table-wrap">
+              <table className="ch-table">
+                <thead>
+                  <tr>
+                    <th className="check-col"><input type="checkbox" className="ch-check" checked={allViewSelected} onChange={toggleAll} /></th>
+                    <th className="num-col" style={{cursor:"pointer",userSelect:"none"}} onClick={() => setSort(s => ({field:"number", dir: s.field==="number" ? -s.dir : 1}))}>
+                      CH # {sort.field==="number" ? (sort.dir===1?"↑":"↓") : <span style={{opacity:.3}}>↕</span>}
+                    </th>
+                    <th className="logo-col"></th>
+                    <th style={{cursor:"pointer",userSelect:"none"}} onClick={() => setSort(s => ({field:"name", dir: s.field==="name" ? -s.dir : 1}))}>
+                      Channel Name {sort.field==="name" ? (sort.dir===1?"↑":"↓") : <span style={{opacity:.3}}>↕</span>}
+                    </th>
+                    <th className="source-col" style={{cursor:"pointer",userSelect:"none"}} onClick={() => setSort(s => ({field:"source", dir: s.field==="source" ? -s.dir : 1}))}>
+                      Source {sort.field==="source" ? (sort.dir===1?"↑":"↓") : <span style={{opacity:.3}}>↕</span>}
+                    </th>
+                    <th className="group-col" style={{cursor:"pointer",userSelect:"none"}} onClick={() => setSort(s => ({field:"group", dir: s.field==="group" ? -s.dir : 1}))}>
+                      Categories {sort.field==="group" ? (sort.dir===1?"↑":"↓") : <span style={{opacity:.3}}>↕</span>}
+                    </th>
+                    <th className="status-col">Fav · Hide</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredChannels.map(ch => {
+                    const tags = channelTags[ch.id] || [];
+                    const isDupe = duplicateNames.has(ch.name.trim().toLowerCase());
+                    return (
+                      <tr key={ch.id} className={`ch-row${selected.has(ch.id) ? " selected" : ""}${ch.hidden ? " is-hidden" : ""}${isDupe ? " is-dupe" : ""}`}
+                        onClick={() => toggleSelect(ch.id)}>
+                        <td onClick={e => { e.stopPropagation(); toggleSelect(ch.id); }}>
+                          <input type="checkbox" className="ch-check" checked={selected.has(ch.id)} onChange={() => toggleSelect(ch.id)} onClick={e => e.stopPropagation()} />
+                        </td>
+                        <td className="ch-num">{ch.number}</td>
+                        <td>
+                          {ch.logo
+                            ? <img src={ch.logo} className="ch-logo" alt="" onError={e => e.target.style.display="none"} />
+                            : <span className="ch-logo-ph" />}
+                        </td>
+                        <td className="ch-name">{ch.name}</td>
+                        <td><span className="source-tag">{formatSource(ch)}</span></td>
+                        <td>
+                          {tags.length > 0 ? (
+                            <div className="smart-tags">
+                              {tags.map(r => (
+                                <span key={r.id} className="smart-tag" style={{background:`${r.color}25`,color:r.color,border:`1px solid ${r.color}50`}}>
+                                  {r.icon} {r.name}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="group-tag">{ch.group}</span>
+                          )}
+                        </td>
+                        <td onClick={e => e.stopPropagation()}>
+                          <div className="status-icons">
+                            <span className={`status-icon fav-icon${ch.favorite ? " active" : ""}`}
+                              title={ch.favorite ? "Favorited" : "Not favorited"}
+                              onClick={() => singleToggle(ch, "favorite")}>♥</span>
+                            <span className={`status-icon hide-icon${ch.hidden ? " active" : ""}`}
+                              title={ch.hidden ? "Hidden" : "Visible"}
+                              onClick={() => singleToggle(ch, "hidden")}>⊘</span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredChannels.length === 0 && (
+                    <tr><td colSpan={6} style={{textAlign:"center",padding:"40px",color:"var(--text3)",fontFamily:"Space Mono",fontSize:"11px"}}>No channels match</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="log-panel">
+              {log.length === 0
+                ? <div className="log-line"><span className="log-msg" style={{color:"var(--text3)"}}>Ready — use Smart Filters or Groups to find channels, then apply actions</span></div>
+                : log.map((l, i) => (
+                  <div key={i} className={`log-line log-${l.type}`}>
+                    <span className="log-time">{l.time}</span>
+                    <span className="log-msg">{l.msg}</span>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rules Editor */}
+      {showRulesEditor && (
+        <RulesEditor rules={rules} onSave={setRules} onClose={() => setShowRulesEditor(false)} />
+      )}
+
+      {/* Curl Modal */}
+      {curlModal && (
+        <div className="modal-overlay" onClick={() => setCurlModal(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="modal-title">{curlModal.showChoose ? "Export Curl Commands" : `Curl Fallback — ${curlModal.count} channels`}</div>
+              <button className="btn btn-sm btn-ghost" onClick={() => setCurlModal(null)}>Close</button>
+            </div>
+            <div className="modal-body">
+              {curlModal.showChoose ? (
+                <>
+                  <div className="modal-note" style={{marginBottom:14}}>
+                    Choose an action to generate curl commands for <b style={{color:"var(--accent2)"}}>{curlModal.targets.length}</b> selected channels.
+                  </div>
+                  <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                    {["favorite","unfavorite","hide","show"].map(a => (
+                      <button key={a} className="btn btn-sm" onClick={() => setCurlModal(m => ({
+                        showChoose:false, action:a, count:m.targets.length,
+                        commands: generateCurl(m.targets, a)
+                      }))}>
+                        {a==="favorite"?"♥ Favorite":a==="unfavorite"?"♡ Unfavorite":a==="hide"?"⊘ Hide":"◎ Show"}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="modal-note" style={{marginBottom:12}}>
+                    Copy and run on your NAS (via SSH) or any machine on the same network:
+                  </div>
+                  <pre className="curl-pre">{curlModal.commands}</pre>
+                  <div className="modal-note">
+                    <b style={{color:"var(--accent2)"}}>Tip:</b> Save as a <code>.sh</code> file and run with <code>bash commands.sh</code>.
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="modal-footer">
+              {!curlModal.showChoose && (
+                <button className="btn" onClick={() => {
+                  if (navigator.clipboard) navigator.clipboard.writeText(curlModal.commands);
+                  addLog("Commands copied to clipboard", "ok");
+                }}>Copy All</button>
+              )}
+              <button className="btn btn-ghost" onClick={() => setCurlModal(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<ChannelsManager />);
+</script>
+</body>
+</html>
